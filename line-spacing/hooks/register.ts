@@ -21,14 +21,24 @@ async function current($: EngineInterface): Promise<number> {
   return typeof stored === 'number' ? clamp(stored) : DEFAULT
 }
 
-async function apply($: EngineInterface, lineHeight: number): Promise<string | undefined> {
+// drawn: a client that draws themes is attached.
+// pending: the theme stands, but nothing attached draws themes yet. This is
+//   normal at session start, before the desktop app attaches, and in any
+//   terminal session; the app draws it once it attaches.
+// refused: the set threw (a build that doesn't take `style`) or did not stand.
+type Applied = { status: 'drawn' } | { status: 'pending' | 'refused'; reason: string }
+
+async function apply($: EngineInterface, lineHeight: number): Promise<Applied> {
   try {
     const set = await $.theme.set(look(lineHeight))
 
-    return set.isDrawn ? undefined : set.reason
+    if (set.isDrawn) {
+      return { status: 'drawn' }
+    }
+
+    return { status: set.requestId === undefined ? 'refused' : 'pending', reason: set.reason }
   } catch (error) {
-    // An older build that doesn't take `style` refuses the whole set.
-    return String(error)
+    return { status: 'refused', reason: String(error) }
   }
 }
 
@@ -39,10 +49,14 @@ export const register: Register = on => {
       argumentHint: '[points | reset]',
       description: `Set message line height in points (${MIN}-${MAX}), e.g. /spacing 28. No number shows the current one; "reset" goes back to ${DEFAULT}.`,
     })
-    const problem = await apply($, await current($))
+    const applied = await apply($, await current($))
 
-    if (problem !== undefined) {
-      $.ui.log(`line-spacing: not drawn: ${problem}`)
+    // Only a refusal is worth a line in the transcript; a pending theme is the
+    // ordinary state before a client attaches, so it goes to the debug log.
+    if (applied.status !== 'drawn') {
+      $.ui.log(`line-spacing: theme ${applied.status}: ${applied.reason}`, {
+        to: applied.status === 'refused' ? 'transcript' : 'debug',
+      })
     }
 
     return next(e)
@@ -63,12 +77,16 @@ export const register: Register = on => {
     }
     const lineHeight = clamp(wanted)
     await $.store.set(KEY, lineHeight)
-    const problem = await apply($, lineHeight)
+    const applied = await apply($, lineHeight)
+
+    if (applied.status === 'drawn') {
+      return say(`Line height set to ${lineHeight}pt.`)
+    }
 
     return say(
-      problem === undefined
-        ? `Line height set to ${lineHeight}pt.`
-        : `Saved ${lineHeight}pt, but the app didn't draw it: ${problem}`,
+      applied.status === 'pending'
+        ? `Line height set to ${lineHeight}pt. The engine sees no attached window that draws themes right now, so it shows once one does.`
+        : `Saved ${lineHeight}pt, but the theme was refused: ${applied.reason}`,
     )
   })
 }
