@@ -36,6 +36,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'spacing',
+      argumentHint: '[points | reset]',
       description: `Set message line height in points (${MIN}-${MAX}), e.g. /spacing 28. No number shows the current one; "reset" goes back to ${DEFAULT}.`,
     })
     const problem = await apply($, await current($))
@@ -49,24 +50,25 @@ export const register: Register = on => {
 
   on('command.run', { command: 'spacing' }, async ($, e) => {
     const arg = e.args.trim().toLowerCase()
+    // The output is for the person alone: it is drawn, and sent to no model request.
+    const say = (text: string) => ({ text, isTextDisplayOnly: true as const })
 
     if (arg === '') {
-      return { text: `Line height is ${await current($)}pt (default ${DEFAULT}, range ${MIN}-${MAX}).` }
+      return say(`Line height is ${await current($)}pt (default ${DEFAULT}, range ${MIN}-${MAX}).`)
     }
     const wanted = arg === 'reset' ? DEFAULT : Number(arg)
 
     if (!Number.isFinite(wanted)) {
-      return { text: `"${arg}" isn't a number. Try /spacing 28, or /spacing reset.` }
+      return say(`"${arg}" isn't a number. Try /spacing 28, or /spacing reset.`)
     }
     const lineHeight = clamp(wanted)
     await $.store.set(KEY, lineHeight)
     const problem = await apply($, lineHeight)
 
-    return {
-      text:
-        problem === undefined
-          ? `Line height set to ${lineHeight}pt.`
-          : `Saved ${lineHeight}pt, but the app didn't draw it: ${problem}`,
-    }
+    return say(
+      problem === undefined
+        ? `Line height set to ${lineHeight}pt.`
+        : `Saved ${lineHeight}pt, but the app didn't draw it: ${problem}`,
+    )
   })
 }
