@@ -54,12 +54,24 @@ Load `prompt-glimpse` beside it to check the result. Name prompt-glimpse's folde
 
 Status: early prototype.
 
+## line-spacing
+
+Gives message text in the desktop app more room between lines, for easier reading. It sets the line height of both your messages and Claude's replies through the theme's `style`, so the words stay ordinary text: selecting, copying, finding and screen readers work as before. The default is 26pt, roughly 1.7x the body text.
+
+- `/spacing 30` sets the line height in points (18 to 48; points, not a multiplier like 1.5).
+- `/spacing` shows the current value, and `/spacing reset` goes back to 26.
+
+The value is kept in the plugin store, so every session uses it. Code blocks, permission prompts and the message box keep the app's own spacing, and an accessibility font setting wins over the mod. A theme is set whole, so another mod that sets a theme replaces this one, or this one replaces it, whichever runs last. Terminals draw no theme, so in a terminal session the mod does nothing; set line spacing in the terminal program instead.
+
+Status: early prototype.
+
 ## Install
 
 ```
 /plugin install recent-chats --marketplace ameliust/claude-mods
 /plugin install prompt-glimpse --marketplace ameliust/claude-mods
 /plugin install cc-redacted --marketplace ameliust/claude-mods
+/plugin install line-spacing --marketplace ameliust/claude-mods
 ```
 
 Answer `y` to add the marketplace, then pick a scope.
